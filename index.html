@@ -1,0 +1,350 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đố Vui Ca Dao - Tục Ngữ Việt Nam</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      margin: 0; padding: 16px; background: #f5efe6; color: #2b1b12;
+      display: flex; justify-content: center;
+    }
+    .container {
+      width: 100%; max-width: 620px; background: #fbf6ee;
+      border: 2px solid #d8c7b2; border-radius: 20px; padding: 18px;
+      box-shadow: 0 10px 25px rgba(43, 27, 18, 0.08);
+    }
+    .card-header {
+      background: linear-gradient(135deg, #2d4739, #3f634f); color: #fff;
+      padding: 15px 18px; border-radius: 14px; text-align: center; margin-bottom: 16px;
+    }
+    .card-header h2 { margin: 0; font-size: 18px; color: #fde68a; letter-spacing: 0.5px; }
+
+    /* Mỗi dòng đại diện cho 1 vế hoặc 1 cụm từ của cả câu */
+    .phrase-line {
+      display: flex; justify-content: center; align-items: center;
+      flex-wrap: wrap; gap: 14px 18px; margin: 12px 0;
+    }
+    .word-group {
+      display: inline-flex; gap: 5px; align-items: center;
+    }
+    .cell {
+      width: 38px; height: 44px; border: 2px solid #5c3a21; border-radius: 8px;
+      text-align: center; font-size: 20px; font-weight: 800; text-transform: uppercase;
+      background: #fff; color: #2b1b12; box-shadow: 0 2.5px 0 #d8c7b2;
+    }
+    .cell.prefilled { background: #fde68a; color: #2b1b12; }
+    .cell:focus { outline: none; border-color: #d9483b; background: #fff9f5; }
+    .cell.correct { background: #d1fae5 !important; border-color: #059669 !important; color: #065f46; }
+    .cell.wrong { background: #fee2e2 !important; border-color: #dc2626 !important; color: #991b1b; }
+
+    @media (max-width: 480px) {
+      .cell { width: 31px; height: 38px; font-size: 17px; border-radius: 6px; }
+      .word-group { gap: 4px; }
+      .phrase-line { gap: 10px 12px; }
+    }
+
+    .vn-helper {
+      background: #f0e6d6; padding: 10px; border-radius: 12px; margin: 16px 0; text-align: center;
+    }
+    .vn-helper small { display: block; margin-bottom: 6px; font-weight: 600; color: #5c3a21; }
+    .vn-keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+    .vn-key {
+      padding: 6px 9px; border: 1.5px solid #8c6239; border-radius: 8px;
+      background: #fff; font-weight: 700; cursor: pointer; font-size: 13px; color: #2b1b12;
+    }
+    .vn-key:hover { background: #fde68a; }
+
+    .actions { display: flex; gap: 10px; margin-top: 14px; }
+    .btn {
+      flex: 1; padding: 12px; border: none; border-radius: 12px;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .btn-submit { background: #d9483b; color: #fff; }
+    .btn-reset { background: #e5dac9; color: #4a3525; }
+
+    .result-box {
+      margin-top: 16px; padding: 14px; border-radius: 12px; display: none;
+    }
+    .result-box.win { display: block; background: #d1fae5; border: 2px solid #059669; color: #064e3b; }
+    .result-box.lose { display: block; background: #fee2e2; border: 2px solid #dc2626; color: #7f1d1d; }
+
+    .fb-comment-box {
+      margin-top: 12px; background: #fff; padding: 12px; border-radius: 10px;
+      border: 1.5px dashed #059669;
+    }
+    .fb-comment-box textarea {
+      width: 100%; border: none; resize: none; font-size: 14px; color: #1f2937; outline: none;
+    }
+    .btn-copy {
+      margin-top: 8px; width: 100%; padding: 10px; background: #1877f2; color: #fff;
+      border: none; border-radius: 8px; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card-header">
+      <h2>ĐỐ VUI CA DAO - TỤC NGỮ</h2>
+    </div>
+
+    <div id="gridArea"></div>
+
+    <div class="vn-helper">
+      <small>Bấm chọn ô trống rồi gõ bình thường, hoặc chạm nhanh chữ có dấu:</small>
+      <div class="vn-keys" id="vnKeys"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-reset" onclick="resetCurrent()">Làm lại</button>
+      <button class="btn btn-submit" onclick="checkAnswer()">Gửi / Kiểm tra</button>
+    </div>
+
+    <div id="resultBox" class="result-box">
+      <div id="resultMsg" style="font-weight: 700; font-size: 16px;"></div>
+      <div id="fbSection" class="fb-comment-box" style="display:none;">
+        <div style="font-size: 12px; font-weight: 700; color: #1877f2; margin-bottom: 4px;">
+          MẪU BÌNH LUẬN ĐĂNG FACEBOOK:
+        </div>
+        <textarea id="fbText" rows="2" readonly></textarea>
+        <button class="btn-copy" onclick="copyComment()">📋 Sao chép bình luận để dán lên Facebook</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Tách âm tiết tiếng Việt chuẩn (nhận diện GI và QU là 1 phụ âm đầu)
+    function splitSyllable(word) {
+      const clean = word.replace(/[.,!?;:]/g, "");
+      const upper = clean.toUpperCase();
+      if (upper.startsWith("QU") && clean.length > 2) {
+        return ["QU", ...clean.slice(2).split("")];
+      }
+      if (upper.startsWith("GI") && clean.length > 2) {
+        const rest = clean.slice(2).toUpperCase();
+        if (/^[AĂÂEÊIÍÌỈĨỊOÔƠUƯYÝỲỶỸỴ]/.test(rest)) {
+          return ["GI", ...clean.slice(2).split("")];
+        }
+      }
+      return clean.split("");
+    }
+
+    // Danh sách 30 câu đầy đủ (mỗi câu chia thành các dòng vế để hiển thị đẹp)
+    const fullSentences = [
+      ["Uống nước", "nhớ nguồn"],
+      ["Ăn quả nhớ kẻ", "trồng cây"],
+      ["Nghĩa mẹ như nước", "trong nguồn chảy ra"],
+      ["Lá lành", "đùm lá rách"],
+      ["Có công mài sắt,", "có ngày nên kim"],
+      ["Đi một ngày đàng,", "học một sàng khôn"],
+      ["Giấy rách", "phải giữ lấy lề"],
+      ["Đói cho sạch,", "rách cho thơm"],
+      ["Gần mực thì đen,", "gần đèn thì rạng"],
+      ["Tiên học lễ,", "hậu học văn"],
+      ["Lời nói chẳng mất", "tiền mua"],
+      ["Uốn lưỡi bảy lần", "trước khi nói"],
+      ["Đêm tháng năm", "chưa nằm đã sáng"],
+      ["Ngày tháng mười", "chưa cười đã tối"],
+      ["Trăm nghe không bằng", "một thấy"],
+      ["Đất lành", "chim đậu"],
+      ["Nước chảy", "đá mòn"],
+      ["Tre già", "măng mọc"],
+      ["Kiến tha lâu", "cũng đầy tổ"],
+      ["Lửa thử vàng,", "gian nan thử sức"],
+      ["Học thầy không tày", "học bạn"],
+      ["Nói ít", "hiểu nhiều"],
+      ["Có chí", "thì nên"],
+      ["Trong cái rủi", "có cái may"],
+      ["Chân cứng", "đá mềm"],
+      ["Chín bỏ", "làm mười"],
+      ["Gừng càng già", "càng cay"],
+      ["Chị ngã", "em nâng"],
+      ["Anh em như thể", "tay chân"],
+      ["Mưa dầm", "thấm lâu"]
+    ];
+
+    function getSentenceIndexFromURL() {
+      const params = new URLSearchParams(window.location.search);
+      const cauNum = parseInt(params.get("cau"), 10);
+      if (!isNaN(cauNum) && cauNum >= 1 && cauNum <= fullSentences.length) {
+        return cauNum - 1;
+      }
+      return 0;
+    }
+
+    const currentIdx = getSentenceIndexFromURL();
+    const currentLines = fullSentences[currentIdx];
+    const fullTextDisplay = currentLines.join(" ");
+    let activeInput = null;
+    const allAnswers = [];
+
+    function buildPuzzleData(lines) {
+      // Tạo danh sách tất cả ô trong câu để mở sẵn khoảng 35-40% số ô hợp lý
+      const flatCells = [];
+      const structuredLines = lines.map((lineText, lIdx) => {
+        const words = lineText.trim().split(/\s+/).map((w, wIdx) => {
+          const units = splitSyllable(w).map((ch, uIdx) => {
+            const item = {
+              lineIdx: lIdx,
+              wordIdx: wIdx,
+              unitIdx: uIdx,
+              answer: ch.toUpperCase(),
+              prefilled: false
+            };
+            flatCells.push(item);
+            return item;
+          });
+          return { rawWord: w, units };
+        });
+        return { words };
+      });
+
+      // Mở chữ đầu của từ và một số chữ có dấu để người chơi dễ định hình câu
+      flatCells.forEach((cell) => {
+        if (cell.unitIdx === 0 && (cell.wordIdx % 2 === 0 || /[^A-Za-z]/.test(cell.answer))) {
+          cell.prefilled = true;
+        }
+      });
+
+      return structuredLines;
+    }
+
+    const structuredLines = buildPuzzleData(currentLines);
+
+    function renderQuickKeys() {
+      const baseKeys = ["Ă", "Â", "Đ", "Ê", "Ô", "Ơ", "Ư", "Á", "À", "Ả", "Ã", "Ạ"];
+      const answerChars = [];
+      structuredLines.forEach(line => {
+        line.words.forEach(w => {
+          w.units.forEach(u => {
+            if (!u.prefilled && !baseKeys.includes(u.answer) && !answerChars.includes(u.answer)) {
+              answerChars.push(u.answer);
+            }
+          });
+        });
+      });
+      const keys = [...new Set([...answerChars.slice(0, 8), ...baseKeys.slice(0, 7)])];
+      const box = document.getElementById("vnKeys");
+      box.innerHTML = keys.map(ch =>
+        `<button type="button" class="vn-key" onclick="insertChar('${ch}')">${ch}</button>`
+      ).join("");
+    }
+
+    function insertChar(ch) {
+      if (!activeInput || activeInput.readOnly) {
+        const firstEditable = document.querySelector(".cell:not([readonly])");
+        if (firstEditable) activeInput = firstEditable;
+      }
+      if (activeInput && !activeInput.readOnly) {
+        activeInput.value = ch;
+        activeInput.focus();
+      }
+    }
+
+    function loadPuzzle() {
+      document.getElementById("resultBox").className = "result-box";
+      document.getElementById("fbSection").style.display = "none";
+
+      const gridArea = document.getElementById("gridArea");
+      gridArea.innerHTML = "";
+      activeInput = null;
+      allAnswers.length = 0;
+
+      structuredLines.forEach((line) => {
+        const lineDiv = document.createElement("div");
+        lineDiv.className = "phrase-line";
+
+        line.words.forEach((w) => {
+          const wordDiv = document.createElement("div");
+          wordDiv.className = "word-group";
+
+          w.units.forEach((u) => {
+            const inp = document.createElement("input");
+            inp.type = "text";
+            inp.className = "cell";
+            inp.dataset.answer = u.answer;
+            allAnswers.push(u.answer);
+
+            if (u.prefilled) {
+              inp.value = u.answer;
+              inp.readOnly = true;
+              inp.classList.add("prefilled");
+            } else {
+              inp.addEventListener("focus", () => { activeInput = inp; });
+              inp.addEventListener("input", () => {
+                const val = inp.value.trim();
+                if (val.length > 1) {
+                  inp.value = val.slice(-1).toUpperCase();
+                } else {
+                  inp.value = val.toUpperCase();
+                }
+              });
+            }
+            wordDiv.appendChild(inp);
+          });
+
+          lineDiv.appendChild(wordDiv);
+        });
+
+        gridArea.appendChild(lineDiv);
+      });
+    }
+
+    function resetCurrent() {
+      loadPuzzle();
+    }
+
+    function checkAnswer() {
+      const cells = document.querySelectorAll(".cell");
+      let allCorrect = true;
+      let hasEmpty = false;
+
+      cells.forEach(cell => {
+        cell.classList.remove("correct", "wrong");
+        if (cell.readOnly) return;
+        const userVal = cell.value.trim().toUpperCase();
+        const ans = cell.dataset.answer.toUpperCase();
+        if (!userVal) {
+          hasEmpty = true;
+          allCorrect = false;
+          cell.classList.add("wrong");
+        } else if (userVal === ans) {
+          cell.classList.add("correct");
+        } else {
+          allCorrect = false;
+          cell.classList.add("wrong");
+        }
+      });
+
+      const resBox = document.getElementById("resultBox");
+      const resMsg = document.getElementById("resultMsg");
+      const fbSec = document.getElementById("fbSection");
+
+      if (allCorrect) {
+        resBox.className = "result-box win";
+        resMsg.textContent = "🎉 CHÍNH XÁC! Đáp án đầy đủ: \"" + fullTextDisplay + "\"";
+        fbSec.style.display = "block";
+        document.getElementById("fbText").value =
+          `Mình đã giải xong ô chữ: "${fullTextDisplay}"! ✅`;
+      } else {
+        resBox.className = "result-box lose";
+        resMsg.textContent = hasEmpty
+          ? "⚠️ Bạn còn ô trống chưa điền! Hãy điền đủ và thử lại nhé."
+          : "❌ Chưa chính xác ở các ô viền đỏ. Bạn kiểm tra lại dấu tiếng Việt và thử lại nhé!";
+        fbSec.style.display = "none";
+      }
+    }
+
+    function copyComment() {
+      const txt = document.getElementById("fbText");
+      txt.select();
+      navigator.clipboard.writeText(txt.value);
+      alert("Đã sao chép bình luận! Bạn chỉ cần mở bài viết Facebook và Dán (Ctrl+V) vào phần bình luận.");
+    }
+
+    renderQuickKeys();
+    loadPuzzle();
+  </script>
+</body>
+</html>
